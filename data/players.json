@@ -1,0 +1,30 @@
+[
+    {
+        "user_ingame_name": "shami",
+        "name": "Shami",
+        "email": "malikshami@gmail.com",
+        "game_name": "PUBG Mobile",
+        "game_id": "56789"
+    },
+    {
+        "user_ingame_name": "jutt",
+        "name": "atif",
+        "email": "atif",
+        "game_name": "PUBG Mobile",
+        "game_id": "1234"
+    },
+    {
+        "user_ingame_name": "baynaam",
+        "name": "hunzla",
+        "email": "hunzla",
+        "game_name": "PUBG Mobile",
+        "game_id": "4567"
+    },
+    {
+        "user_ingame_name": "bilal",
+        "name": "bilal",
+        "email": "bilalali",
+        "game_name": "PUBG Mobile",
+        "game_id": "12367"
+    }
+]
