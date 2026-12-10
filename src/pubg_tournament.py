@@ -6,14 +6,33 @@ class PUBGTournament(Tournament):
 
     def generate_schedule(self):
 
-        total_teams = len(self.get_teams())
+        teams = self.get_teams()
 
-        print("PUBG Mobile Tournament Schedule")
+        total_teams = len(teams)
+
+        print("\n========== PUBG TOURNAMENT SCHEDULE ==========")
         print(f"Total Registered Teams: {total_teams}")
 
         if total_teams < 2:
+
             print("At least 2 teams are required!!!")
 
         else:
-            print("Tournament schedule is ready!")
-            print("Matches will be arranged successfully.")
+
+            match_number = 1
+
+            for i in range(0, total_teams, 2):
+
+                if i + 1 < total_teams:
+
+                    team1 = teams[i].get_team_name()
+                    team2 = teams[i + 1].get_team_name()
+
+                    print(f"\nMatch {match_number}")
+                    print(f"{team1} vs {team2}")
+
+                    match_number += 1
+
+                else:
+
+                    print(f"\n{teams[i].get_team_name()} has a BYE!")

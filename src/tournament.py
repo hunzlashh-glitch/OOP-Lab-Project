@@ -30,13 +30,22 @@ class Tournament(ABC):
 
     def add_team(self, team):
 
-        if len(self.__teams) < self.__max_teams:
-            self.__teams.append(team)
-            print(f"{team.get_team_name()} registered successfully!")
+        if any(t.get_team_id() == team.get_team_id() for t in self.__teams):
+
+            print("Team is already registered!!!")
+            return False
+
+        elif len(self.__teams) >= self.__max_teams:
+
+            print("Tournament is full!!!")
+            return False
 
         else:
-            print("Tournament is full!!!")
 
+            self.__teams.append(team)
+            print(f"{team.get_team_name()} registered successfully!")
+            return True
+        
     def display_tournament(self):
 
         print(f"Tournament: {self.__name}")

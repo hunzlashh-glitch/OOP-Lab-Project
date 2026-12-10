@@ -18,13 +18,17 @@ def main():
     print("================================")
 
     file_manager = FileManager()
+    tournament = PUBGTournament("T001", "PUBG Championship", 16)
 
     while True:
 
         print("\n1. Register Player")
         print("2. View Registered Players")
         print("3. Create Team")
-        print("4. Exit")
+        print("4. Register Team in Tournament")
+        print("5. View Tournament")
+        print("6. Generate Schedule")
+        print("7. Exit")
 
         choice = input("\nEnter your choice: ")
 
@@ -186,7 +190,7 @@ def main():
                     "team_id": team_id,
                     "team_name": team_name,
                     "captain": captain_name,
-                    "players": [team_players]
+                    "players": team_players
                     }
 
                 teams.append(team_data)
@@ -198,12 +202,115 @@ def main():
 
         elif choice == "4":
 
+            print("\n--- Tournament Registration ---")
+
+            teams = file_manager.load_data("teams.json")
+            players = file_manager.load_data("players.json")
+
+            if not teams:
+
+                print("No teams available!!!")
+
+            else:
+
+                for team_data in teams:
+
+                    print(
+                        f"{team_data['team_id']} | "
+                        f"{team_data['team_name']}"
+                    )
+
+                selected_id = input("\nEnter Team ID: ")
+
+                selected_team = None
+
+                for team_data in teams:
+
+                    if team_data["team_id"].lower() == selected_id.lower():
+
+                        selected_team = team_data
+                        break
+
+                if selected_team is None:
+
+                    print("Team not found!!!")
+
+                else:
+
+                    captain = None
+
+                    for player_data in players:
+
+                        if player_data["user_ingame_name"].lower() == selected_team["captain"].lower():
+
+                            captain = Player(
+                                player_data["user_ingame_name"],
+                                player_data["name"],
+                                player_data["email"],
+                                "",
+                                "PUBG Mobile",
+                                player_data["game_id"]
+                            )
+
+                            break
+
+                    if captain is None:
+
+                        print("Captain not found!!!")
+
+                    else:
+
+                        team = Team(
+                            selected_team["team_id"],
+                            selected_team["team_name"],
+                            captain
+                        )
+
+                        for member_name in selected_team["players"]:
+
+                            if member_name.lower() == selected_team["captain"].lower():
+                                continue
+
+                            for player_data in players:
+
+                                if player_data["user_ingame_name"].lower() == member_name.lower():
+
+                                    member = Player(
+                                        player_data["user_ingame_name"],
+                                        player_data["name"],
+                                        player_data["email"],
+                                        "",
+                                        "PUBG Mobile",
+                                        player_data["game_id"]
+                                    )
+
+                                    team.add_player(member)
+                                    break
+
+                        registration_id = f"R{len(tournament.get_teams()) + 1:03d}"
+
+                        registration = Registration(
+                            registration_id,
+                            team,
+                            tournament
+                        )
+
+                        registration.register_team()
+                        registration.display_registration()
+        elif choice == "5":
+
+            print("\n--- Tournament Details ---")
+
+            tournament.display_tournament()
+
+        elif choice == "6":
+
+            tournament.generate_schedule()
+
+        elif choice == "7":
+
             print("\nExiting System...")
             break
-
-        else:
-
-            print("Invalid choice!!!")
 
 
 if __name__ == "__main__":

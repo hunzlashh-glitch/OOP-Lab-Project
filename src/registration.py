@@ -18,15 +18,22 @@ class Registration:
 
         if self.__status == "Pending":
 
-            self.__tournament.add_team(self.__team)
+            success = self.__tournament.add_team(self.__team)
 
-            if self.__team in self.__tournament.get_teams():
+            if success:
+
                 self.__status = "Approved"
                 print("Registration successful!")
 
-        else:
-            print("Team is already registered!!!")
+            else:
 
+                self.__status = "Rejected"
+                print("Registration rejected!!!")
+
+        else:
+
+            print("Team registration already processed!!!")
+            
     def display_registration(self):
 
         print(f"Registration ID: {self.__registration_id}")
