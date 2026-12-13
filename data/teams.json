@@ -1,15 +1,13 @@
 [
     {
         "team_id": "T001",
-        "team_name": "Alpha 7",
-        "captain": "shami",
+        "team_name": "Dplus",
+        "captain": "Top Awan",
         "players": [
-            [
-                "shami",
-                "jutt",
-                "baynaam",
-                "bilal"
-            ]
+            "Top Awan",
+            "shami",
+            "jutt",
+            "baynaam"
         ]
     }
 ]

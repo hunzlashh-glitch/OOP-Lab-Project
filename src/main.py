@@ -1,14 +1,27 @@
-
-import file_manager
 from player import Player
-from admin import Admin
-from organizer import Organizer
 from team import Team
 from pubg_tournament import PUBGTournament
 from registration import Registration
-from match import Match
-from leaderboard import Leaderboard
 from file_manager import FileManager
+
+
+def save_tournament_data(file_manager, tournament):
+
+    tournament_data = []
+
+    for registered_team in tournament.get_teams():
+
+        tournament_data.append({
+            "team_id": registered_team.get_team_id(),
+            "team_name": registered_team.get_team_name(),
+            "captain": registered_team.get_captain().get_user_id(),
+            "players": [
+                player.get_user_id()
+                for player in registered_team.get_players()
+            ]
+        })
+
+    file_manager.save_data("tournament.json", tournament_data)
 
 
 def main():
@@ -18,7 +31,73 @@ def main():
     print("================================")
 
     file_manager = FileManager()
+
     tournament = PUBGTournament("T001", "PUBG Championship", 16)
+
+    saved_tournament = file_manager.load_data("tournament.json")
+    saved_players = file_manager.load_data("players.json")
+
+    # Load previously registered tournament teams
+
+    players_by_name = {}
+
+    for player_data in saved_players:
+
+        players_by_name[player_data["user_ingame_name"].lower()] = player_data
+
+    for team_data in saved_tournament:
+
+        captain_data = players_by_name.get(team_data["captain"].lower())
+
+        if captain_data is None:
+            print(f"Could not load {team_data['team_name']}: Captain not found!!!")
+            continue
+
+        captain = Player(
+            captain_data["user_ingame_name"],
+            captain_data["name"],
+            captain_data["email"],
+            "",
+            "PUBG Mobile",
+            captain_data["game_id"]
+        )
+
+        team = Team(
+            team_data["team_id"],
+            team_data["team_name"],
+            captain
+        )
+
+        valid_team = True
+
+        for member_name in team_data["players"]:
+
+            if member_name.lower() == team_data["captain"].lower():
+                continue
+
+            member_data = players_by_name.get(member_name.lower())
+
+            if member_data is None:
+                print(
+                    f"Could not load {team_data['team_name']}: "
+                    f"Player {member_name} not found!!!"
+                )
+                valid_team = False
+                break
+
+            member = Player(
+                member_data["user_ingame_name"],
+                member_data["name"],
+                member_data["email"],
+                "",
+                "PUBG Mobile",
+                member_data["game_id"]
+            )
+
+            team.add_player(member)
+
+        if valid_team:
+            tournament.add_team(team)
 
     while True:
 
@@ -30,17 +109,21 @@ def main():
         print("6. Generate Schedule")
         print("7. Exit")
 
-        choice = input("\nEnter your choice: ")
+        choice = input("\nEnter your choice: ").strip()
 
         if choice == "1":
 
             print("\n--- Player Registration ---")
 
-            user_ingame_name = input("Enter Player Ingame Name: ")
-            name = input("Enter Name: ")
-            email = input("Enter Email: ")
-            password = input("Enter Password: ")
-            game_id = input("Enter PUBG Game ID: ")
+            user_ingame_name = input("Enter Player Ingame Name: ").strip()
+            name = input("Enter Name: ").strip()
+            email = input("Enter Email: ").strip()
+            password = input("Enter Password: ").strip()
+            game_id = input("Enter PUBG Game ID: ").strip()
+
+            if not all([user_ingame_name, name, email, password, game_id]):
+                print("All fields are required!!!")
+                continue
 
             players = file_manager.load_data("players.json")
 
@@ -48,9 +131,10 @@ def main():
 
             for existing_player in players:
 
-                if (existing_player["user_ingame_name"].lower() == user_ingame_name.lower()
-                    or existing_player["game_id"] == game_id):
-
+                if (
+                    existing_player["user_ingame_name"].lower() == user_ingame_name.lower()
+                    or str(existing_player["game_id"]) == game_id
+                ):
                     print("Player Ingame Name or PUBG ID already exists!!!")
                     duplicate = True
                     break
@@ -79,7 +163,6 @@ def main():
                 file_manager.save_data("players.json", players)
 
                 print("Player registered successfully!")
-
                 player.display_info()
 
         elif choice == "2":
@@ -89,7 +172,6 @@ def main():
             players = file_manager.load_data("players.json")
 
             if not players:
-
                 print("No players registered yet!!!")
 
             else:
@@ -98,107 +180,140 @@ def main():
 
                     print("------------------------")
                     print(f"Ingame Name: {player['user_ingame_name']}")
-                    print(f"Name: {player['name']}")
-                    print(f"Email: {player['email']}")
                     print(f"Game: {player['game_name']}")
-                    print(f"PUBG ID: {player['game_id']}")
 
-        
         elif choice == "3":
 
             print("\n--- Create PUBG Team ---")
 
-            
-            
-            team_name = input("Enter Team Name: ")
+            team_name = input("Enter Team Name: ").strip()
+
+            if not team_name:
+                print("Team name cannot be empty!!!")
+                continue
 
             teams = file_manager.load_data("teams.json")
-            team_id = f"T{len(teams) + 1:03d}"
 
-            captain_name = input("Enter Captain Ingame Name: ")
+            duplicate = False
+
+            for existing_team in teams:
+
+                if existing_team["team_name"].lower() == team_name.lower():
+                    print("Team name already exists!!!")
+                    duplicate = True
+                    break
+
+            if duplicate:
+                continue
 
             players = file_manager.load_data("players.json")
 
-            captain = None
+            players_in_teams = []
 
-            for player in players:
+            for existing_team in teams:
 
-                if player["user_ingame_name"].lower() == captain_name.lower():
+                for existing_player in existing_team["players"]:
 
-                    captain = Player(
-                        player["user_ingame_name"],
-                        player["name"],
-                        player["email"],
-                        "",
-                        "PUBG Mobile",
-                        player["game_id"]
-                    )
+                    if isinstance(existing_player, list):
 
+                        for player_name in existing_player:
+                            players_in_teams.append(player_name.lower())
+                    else:
+                        players_in_teams.append(existing_player.lower())
+            captain_name = input("Enter Captain Ingame Name: ").strip()
+
+            if not captain_name:
+                print("Captain name cannot be empty!!!")
+                continue
+
+            if captain_name.lower() in players_in_teams:
+                print("Captain is already in a team!!!")
+                continue
+
+            captain_data = None
+
+            for player_data in players:
+
+                if player_data["user_ingame_name"].lower() == captain_name.lower():
+                    captain_data = player_data
                     break
 
-            if captain is None:
-
+            if captain_data is None:
                 print("Captain not found!!!")
+                continue
 
-            else:
+            team_id = f"T{len(teams) + 1:03d}"
 
-                team = Team(team_id, team_name, captain)                
-                team_players = [captain_name]
+            captain = Player(
+                captain_data["user_ingame_name"],
+                captain_data["name"],
+                captain_data["email"],
+                "",
+                "PUBG Mobile",
+                captain_data["game_id"]
+            )
 
-                while len(team_players) < 4:
+            team = Team(team_id, team_name, captain)
+            team_players = [captain_data["user_ingame_name"]]
 
-                    member_name = input("Enter Player Ingame Name: ")
-                    member_game_id = input("Enter PUBG Game ID: ")
+            while len(team_players) < 4:
 
-                    member = None
+                member_name = input("Enter Player Ingame Name: ").strip()
+                member_game_id = input("Enter PUBG Game ID: ").strip()
 
-                    for player in players:
+                if not member_name or not member_game_id:
+                    print("Ingame Name and PUBG ID are required!!!")
+                    continue
 
-                        if (player["user_ingame_name"].lower() == member_name.lower()
-                            and player["game_id"] == member_game_id):
+                member_data = None
 
-                            member = player
-                            break
+                for player_data in players:
 
-                    if member is None:
+                    if (
+                        player_data["user_ingame_name"].lower() == member_name.lower()
+                        and str(player_data["game_id"]) == member_game_id
+                    ):
+                        member_data = player_data
+                        break
 
-                        print("Invalid Ingame Name or PUBG ID!!!")
+                if member_data is None:
+                    print("Invalid Ingame Name or PUBG ID!!!")
 
-                    elif member_name.lower() in [p.lower() for p in team_players]:
+                elif member_name.lower() in [player.lower() for player in team_players]:
+                    print("Player already added!!!")
 
-                        print("Player already added!!!")
+                elif member_name.lower() in players_in_teams:
+                    print("Player already belongs to another team!!!")
 
-                    else:
+                else:
 
-                        new_player = Player(
-                            member["user_ingame_name"],
-                            member["name"],
-                            member["email"],
-                            "",
-                            "PUBG Mobile",
-                            member["game_id"]
-                        )
+                    new_player = Player(
+                        member_data["user_ingame_name"],
+                        member_data["name"],
+                        member_data["email"],
+                        "",
+                        "PUBG Mobile",
+                        member_data["game_id"]
+                    )
 
-                        team.add_player(new_player)
-                        team_players.append(member["user_ingame_name"])
+                    team.add_player(new_player)
+                    team_players.append(member_data["user_ingame_name"])
 
-                print("Complete PUBG Squad Created!")
+            print("Complete PUBG Squad Created!")
+            team.display_team()
 
-                team.display_team()
+            team_data = {
+                "team_id": team_id,
+                "team_name": team_name,
+                "captain": captain_data["user_ingame_name"],
+                "players": team_players
+            }
 
-                team_data = {
-                    "team_id": team_id,
-                    "team_name": team_name,
-                    "captain": captain_name,
-                    "players": team_players
-                    }
+            teams.append(team_data)
 
-                teams.append(team_data)
+            file_manager.save_data("teams.json", teams)
 
-                file_manager.save_data("teams.json", teams)
-
-                print("Team saved successfully!")
-
+            print("Team saved successfully!")
 
         elif choice == "4":
 
@@ -208,99 +323,108 @@ def main():
             players = file_manager.load_data("players.json")
 
             if not teams:
-
                 print("No teams available!!!")
+                continue
 
-            else:
+            for team_data in teams:
+                print(f"{team_data['team_id']} | {team_data['team_name']}")
 
-                for team_data in teams:
+            selected_id = input("\nEnter Team ID: ").strip()
 
-                    print(
-                        f"{team_data['team_id']} | "
-                        f"{team_data['team_name']}"
-                    )
+            selected_team = None
 
-                selected_id = input("\nEnter Team ID: ")
+            for team_data in teams:
 
-                selected_team = None
+                if team_data["team_id"].lower() == selected_id.lower():
+                    selected_team = team_data
+                    break
 
-                for team_data in teams:
+            if selected_team is None:
+                print("Team not found!!!")
+                continue
 
-                    if team_data["team_id"].lower() == selected_id.lower():
+            captain_data = None
 
-                        selected_team = team_data
+            for player_data in players:
+
+                if (
+                    player_data["user_ingame_name"].lower()
+                    == selected_team["captain"].lower()
+                ):
+                    captain_data = player_data
+                    break
+
+            if captain_data is None:
+                print("Captain not found!!!")
+                continue
+
+            captain = Player(
+                captain_data["user_ingame_name"],
+                captain_data["name"],
+                captain_data["email"],
+                "",
+                "PUBG Mobile",
+                captain_data["game_id"]
+            )
+
+            team = Team(
+                selected_team["team_id"],
+                selected_team["team_name"],
+                captain
+            )
+
+            team_is_valid = True
+
+            for member_name in selected_team["players"]:
+
+                if member_name.lower() == selected_team["captain"].lower():
+                    continue
+
+                member_data = None
+
+                for player_data in players:
+
+                    if player_data["user_ingame_name"].lower() == member_name.lower():
+                        member_data = player_data
                         break
 
-                if selected_team is None:
+                if member_data is None:
+                    print(f"Player {member_name} not found!!!")
+                    team_is_valid = False
+                    break
 
-                    print("Team not found!!!")
+                member = Player(
+                    member_data["user_ingame_name"],
+                    member_data["name"],
+                    member_data["email"],
+                    "",
+                    "PUBG Mobile",
+                    member_data["game_id"]
+                )
 
-                else:
+                team.add_player(member)
 
-                    captain = None
+            if not team_is_valid:
+                continue
 
-                    for player_data in players:
+            registration_id = f"R{len(tournament.get_teams()) + 1:03d}"
 
-                        if player_data["user_ingame_name"].lower() == selected_team["captain"].lower():
+            registration = Registration(
+                registration_id,
+                team,
+                tournament
+            )
 
-                            captain = Player(
-                                player_data["user_ingame_name"],
-                                player_data["name"],
-                                player_data["email"],
-                                "",
-                                "PUBG Mobile",
-                                player_data["game_id"]
-                            )
+            registration.register_team()
 
-                            break
+            if registration.get_status() == "Approved":
+                save_tournament_data(file_manager, tournament)
 
-                    if captain is None:
+            registration.display_registration()
 
-                        print("Captain not found!!!")
-
-                    else:
-
-                        team = Team(
-                            selected_team["team_id"],
-                            selected_team["team_name"],
-                            captain
-                        )
-
-                        for member_name in selected_team["players"]:
-
-                            if member_name.lower() == selected_team["captain"].lower():
-                                continue
-
-                            for player_data in players:
-
-                                if player_data["user_ingame_name"].lower() == member_name.lower():
-
-                                    member = Player(
-                                        player_data["user_ingame_name"],
-                                        player_data["name"],
-                                        player_data["email"],
-                                        "",
-                                        "PUBG Mobile",
-                                        player_data["game_id"]
-                                    )
-
-                                    team.add_player(member)
-                                    break
-
-                        registration_id = f"R{len(tournament.get_teams()) + 1:03d}"
-
-                        registration = Registration(
-                            registration_id,
-                            team,
-                            tournament
-                        )
-
-                        registration.register_team()
-                        registration.display_registration()
         elif choice == "5":
 
             print("\n--- Tournament Details ---")
-
             tournament.display_tournament()
 
         elif choice == "6":
@@ -311,6 +435,10 @@ def main():
 
             print("\nExiting System...")
             break
+
+        else:
+
+            print("Invalid choice!!!")
 
 
 if __name__ == "__main__":
