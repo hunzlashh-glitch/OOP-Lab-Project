@@ -1,6 +1,5 @@
 
-from user import User
-
+from src.user import User
 
 class Player(User):
 
