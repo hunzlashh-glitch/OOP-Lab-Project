@@ -23,6 +23,126 @@ def save_tournament_data(file_manager, tournament):
 
     file_manager.save_data("tournament.json", tournament_data)
 
+def login():
+
+    print("\n========== SYSTEM LOGIN ==========")
+    print("1. Admin Login")
+    print("2. Organizer Login")
+    print("3. Player Login")
+    print("4. Player Signup")
+
+    choice = input("\nEnter your choice: ").strip()
+
+    if choice == "1":
+
+        for attempt in range(3):
+
+            user_id = input("Enter Admin ID: ").strip()
+            password = input("Enter Password: ").strip()
+
+            if user_id == "admin0577" and password == "AWAN7866":
+
+                print("\nAdmin Login Successful!")
+                return "admin"
+
+            print("Invalid ID or Password!!!")
+
+        return None
+
+    elif choice == "2":
+
+        for attempt in range(3):
+
+            user_id = input("Enter Organizer ID: ").strip()
+            password = input("Enter Password: ").strip()
+
+            if user_id == "organizer01" and password == "org7866":
+
+                print("\nOrganizer Login Successful!")
+                return "organizer"
+
+            print("Invalid ID or Password!!!")
+
+        return None
+
+    elif choice == "3":
+
+        user_id = input("Enter Email: ").strip()
+        password = input("Enter Password: ").strip()
+
+        players = FileManager().load_data("players.json")
+
+        for player in players:
+
+            if (
+                player["email"].lower() == user_id.lower()
+                and player.get("password") == password
+            ):
+                print("\nPlayer Login Successful!")
+                return ("player", user_id)
+
+        print("Invalid Email or Password!!!")
+        return None
+
+    elif choice == "4":
+        return "signup"
+
+    else:
+
+        print("Invalid choice!!!")
+        return None
+
+def player_signup(file_manager):
+
+    print("\n========== PLAYER SIGNUP ==========")
+
+    name = input("Enter Full Name: ").strip()
+    email = input("Enter Email: ").strip()
+    password = input("Create Password: ").strip()
+    user_ingame_name = input("Enter PUBG Ingame Name: ").strip()
+    game_id = input("Enter PUBG Game ID: ").strip()
+
+    if not all([name, email, password, user_ingame_name, game_id]):
+        print("All fields are required!!!")
+        return None
+
+    players = file_manager.load_data("players.json")
+
+    for player in players:
+        if (
+            player["email"].lower() == email.lower()
+            or player["user_ingame_name"].lower() == user_ingame_name.lower()
+            or str(player["game_id"]) == game_id
+        ):
+            print("Player account already exists!!!")
+            return None
+
+    player = Player(
+        user_ingame_name,
+        name,
+        email,
+        password,
+        "PUBG Mobile",
+        game_id
+    )
+
+    player_data = {
+        "user_ingame_name": user_ingame_name,
+        "name": name,
+        "email": email,
+        "password": password,
+        "game_name": "PUBG Mobile",
+        "game_id": game_id
+    }
+
+    players.append(player_data)
+    file_manager.save_data("players.json", players)
+
+    print("\nPlayer Signup Successful!")
+    player.display_info()
+
+    return ("player", email)
+
 
 def main():
 
@@ -31,6 +151,62 @@ def main():
     print("================================")
 
     file_manager = FileManager()
+
+    role = login()
+
+    if role == "signup":
+        role = player_signup(file_manager)
+
+    if isinstance(role, tuple):
+
+        role, player_email = role
+
+    else:
+
+        player_email = None
+
+    if role == "player":
+
+        print("\n========== PLAYER DASHBOARD ==========")
+        print("1. View My Profile")
+        print("2. Exit")
+
+        choice = input("\nEnter your choice: ").strip()
+
+        if choice == "1":
+
+            players = file_manager.load_data("players.json")
+
+            for player in players:
+
+                if player["email"].lower() == player_email.lower():
+
+                    print("\n========== MY PROFILE ==========")
+                    print(f"Name: {player['name']}")
+                    print(f"Email: {player['email']}")
+                    print(f"PUBG Name: {player['user_ingame_name']}")
+                    print(f"Game: {player['game_name']}")
+                    print(f"PUBG ID: {player['game_id']}")
+
+                    break
+
+                else:
+                    print("Player Profile Not Found!!!")
+
+        elif choice == "2":
+            print("\nExiting System...")
+            return
+
+        else:
+            print("Invalid choice!!!")
+            return
+
+    if role is None:
+
+        print("Login Failed! Exiting System...")
+        return
+
+    
 
     tournament = PUBGTournament("T001", "PUBG Championship", 16)
 
@@ -101,15 +277,30 @@ def main():
 
     while True:
 
-        print("\n1. Register Player")
-        print("2. View Registered Players")
-        print("3. Create Team")
-        print("4. Register Team in Tournament")
-        print("5. View Tournament")
-        print("6. Generate Schedule")
-        print("7. Exit")
+        if role == "admin":
+
+            print("\n========== ADMIN DASHBOARD ==========")
+            print("1. Register Player")
+            print("2. View Registered Players")
+            print("3. Create Team")
+            print("4. Register Team in Tournament")
+            print("5. View Tournament")
+            print("6. Generate Schedule")
+            print("7. Exit")
+
+        elif role == "organizer":
+
+            print("\n========== ORGANIZER DASHBOARD ==========")
+            print("5. View Tournament")
+            print("6. Generate Schedule")
+            print("7. Exit")
 
         choice = input("\nEnter your choice: ").strip()
+
+        if role == "organizer" and choice not in ["5", "6", "7"]:
+
+            print("Access Denied! Admin Permission Required!!!")
+            continue
 
         if choice == "1":
 
@@ -154,6 +345,7 @@ def main():
                     "user_ingame_name": user_ingame_name,
                     "name": name,
                     "email": email,
+                    "password": password,
                     "game_name": "PUBG Mobile",
                     "game_id": game_id
                 }
