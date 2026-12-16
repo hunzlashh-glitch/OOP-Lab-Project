@@ -167,38 +167,91 @@ def main():
 
     if role == "player":
 
-        print("\n========== PLAYER DASHBOARD ==========")
-        print("1. View My Profile")
-        print("2. Exit")
+        while True:
+            print("\n========== PLAYER DASHBOARD ==========")
+            print("1. View My Profile")
+            print("2. View My Team")
+            print("3. View Tournament")
+            print("4. Exit")
 
-        choice = input("\nEnter your choice: ").strip()
+            choice = input("\nEnter your choice: ").strip()
 
-        if choice == "1":
+            if choice == "1":
 
-            players = file_manager.load_data("players.json")
+                players = file_manager.load_data("players.json")
 
-            for player in players:
+                for player in players:
 
-                if player["email"].lower() == player_email.lower():
+                    if player["email"].lower() == player_email.lower():
 
-                    print("\n========== MY PROFILE ==========")
-                    print(f"Name: {player['name']}")
-                    print(f"Email: {player['email']}")
-                    print(f"PUBG Name: {player['user_ingame_name']}")
-                    print(f"Game: {player['game_name']}")
-                    print(f"PUBG ID: {player['game_id']}")
+                        print("\n========== MY PROFILE ==========")
+                        print(f"Name: {player['name']}")
+                        print(f"Email: {player['email']}")
+                        print(f"PUBG Name: {player['user_ingame_name']}")
+                        print(f"Game: {player['game_name']}")
+                        print(f"PUBG ID: {player['game_id']}")
 
-                    break
+                        break
 
                 else:
                     print("Player Profile Not Found!!!")
 
-        elif choice == "2":
-            print("\nExiting System...")
-            return
+            elif choice == "2":
 
-        else:
-            print("Invalid choice!!!")
+                players = file_manager.load_data("players.json")
+                teams = file_manager.load_data("teams.json")
+
+                player_ingame_name = None
+
+                for player in players:
+
+                    if player["email"].lower() == player_email.lower():
+                        player_ingame_name = player["user_ingame_name"]
+                        break
+
+                player_team = None
+
+                for team in teams:
+
+                    if any(
+                        member.lower() == player_ingame_name.lower()
+                        for member in team["players"]
+                    ):
+                        player_team = team
+                        break
+
+                if player_team is None:
+
+                    print("You are not registered in any team!!!")
+
+                else:
+
+                    print("\n========== MY TEAM ==========")
+                    print(f"Team Name: {player_team['team_name']}")
+                    print(f"Team ID: {player_team['team_id']}")
+                    print(f"Captain: {player_team['captain']}")
+
+                    print("\nTeam Members:")
+
+                    for member in player_team["players"]:
+                        print(f"- {member}")
+
+            elif choice == "3":
+
+                tournament_teams = file_manager.load_data("tournament.json")
+
+                print("\n========== TOURNAMENT DETAILS ==========")
+                print("Tournament Name: PUBG Championship")
+                print("Tournament ID: T001")
+                print("Maximum Teams: 16")
+                print(f"Registered Teams: {len(tournament_teams)}")
+
+            elif choice == "4":
+                print("\nExiting System...")
+                return
+
+            else:
+                print("Invalid choice!!!")
             return
 
     if role is None:
