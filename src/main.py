@@ -1,3 +1,4 @@
+import file_manager
 from player import Player
 from team import Team
 from pubg_tournament import PUBGTournament
@@ -238,21 +239,26 @@ def main():
 
             elif choice == "3":
 
+                tournament_details = file_manager.load_data("tournament_details.json")
                 tournament_teams = file_manager.load_data("tournament.json")
 
                 print("\n========== TOURNAMENT DETAILS ==========")
-                print("Tournament Name: PUBG Championship")
-                print("Tournament ID: T001")
-                print("Maximum Teams: 16")
+
+                print(f"Tournament Name: {tournament_details['name']}")
+                print(f"Tournament ID: {tournament_details['tournament_id']}")
+                print(f"Game: {tournament_details['game']}")
+                print(f"Tournament Date: {tournament_details['tournament_date']}")
+                print(f"Prize Pool: Rs. {tournament_details['prize_pool']}")
+                print(f"Tournament Format: {tournament_details['tournament_format']}")
+                print(f"Maximum Teams: {tournament_details['max_teams']}")
                 print(f"Registered Teams: {len(tournament_teams)}")
 
             elif choice == "4":
-                print("\nExiting System...")
                 return
 
             else:
                 print("Invalid choice!!!")
-            return
+            
 
     if role is None:
 
@@ -261,7 +267,16 @@ def main():
 
     
 
-    tournament = PUBGTournament("T001", "PUBG Championship", 16)
+    tournament_details = file_manager.load_data("tournament_details.json")
+
+    tournament = PUBGTournament(
+        tournament_details["tournament_id"],
+        tournament_details["name"],
+        tournament_details["max_teams"],
+        tournament_details["tournament_date"],
+        tournament_details["prize_pool"],
+        tournament_details["tournament_format"]
+        )
 
     saved_tournament = file_manager.load_data("tournament.json")
     saved_players = file_manager.load_data("players.json")
@@ -340,6 +355,7 @@ def main():
             print("5. View Tournament")
             print("6. Generate Schedule")
             print("7. Exit")
+            print("8. Create / Update Tournament")
 
         elif role == "organizer":
 
@@ -680,6 +696,78 @@ def main():
 
             print("\nExiting System...")
             break
+
+
+        elif choice == "8":
+
+            print("\n========== CREATE / UPDATE TOURNAMENT ==========")
+
+            tournament_name = input("Enter Tournament Name: ").strip()
+            tournament_date = input("Enter Tournament Date (DD-MM-YYYY): ").strip()
+
+            try:
+
+                max_teams = int(input("Enter Maximum Teams: "))
+                prize_pool = int(input("Enter Prize Pool: "))
+
+                tournament_format = input(
+                    "Enter Format (Single Elimination / Round Robin): "
+                ).strip()
+
+                if not tournament_name or not tournament_date:
+                    print("Tournament Name and Date are required!!!")
+                    continue
+
+                if max_teams < 2:
+                    print("Tournament must have at least 2 teams!!!")
+                    continue
+
+                if prize_pool < 0:
+                    print("Invalid Prize Pool!!!")
+                    continue
+
+                if tournament_format not in ["Single Elimination", "Round Robin"]:
+                    print("Invalid Tournament Format!!!")
+                    continue
+
+                if max_teams < len(tournament.get_teams()):
+                    print("Maximum Teams cannot be less than registered teams!!!")
+                    continue
+
+                updated_tournament = PUBGTournament(
+                    "T001",
+                    tournament_name,
+                    max_teams,
+                    tournament_date,
+                    prize_pool,
+                    tournament_format
+                )
+
+                for team in tournament.get_teams():
+                    updated_tournament.add_team(team)
+
+                tournament = updated_tournament
+
+                tournament_details = {
+                    "tournament_id": tournament.get_tournament_id(),
+                    "name": tournament.get_name(),
+                    "game": tournament.get_game(),
+                    "max_teams": tournament.get_max_teams(),
+                    "tournament_date": tournament.get_tournament_date(),
+                    "prize_pool": tournament.get_prize_pool(),
+                    "tournament_format": tournament.get_tournament_format()
+                }
+
+                file_manager.save_data(
+                    "tournament_details.json",
+                    tournament_details
+                )
+
+                print("\nTournament Created / Updated Successfully!")
+
+            except ValueError:
+                print("Invalid Numeric Value!!!")
+
 
         else:
 

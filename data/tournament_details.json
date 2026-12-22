@@ -1,0 +1,9 @@
+{
+    "tournament_id": "T001",
+    "name": "PMGC",
+    "game": "PUBG",
+    "max_teams": 16,
+    "tournament_date": "25-12-2026",
+    "prize_pool": 100000,
+    "tournament_format": "Single Elimination"
+}

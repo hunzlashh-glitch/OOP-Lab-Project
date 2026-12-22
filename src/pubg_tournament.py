@@ -4,6 +4,17 @@ from tournament import Tournament
 
 class PUBGTournament(Tournament):
 
+    def __init__(self, tournament_id, name, max_teams, tournament_date, prize_pool, tournament_format):
+
+        super().__init__(
+            tournament_id,
+            name,
+            max_teams,
+            tournament_date,
+            prize_pool,
+            tournament_format
+        )
+
     def generate_schedule(self):
 
         teams = self.get_teams()
