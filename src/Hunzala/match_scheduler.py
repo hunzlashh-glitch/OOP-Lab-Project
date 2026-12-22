@@ -27,6 +27,11 @@ class MatchScheduler:
         with open(self.__data_file, "w") as file:
             json.dump(self.__schedules, file, indent=4)
 
+    def _busy(self, teams, date, time, ignore=None):
+        return any(m["match_id"] != ignore and m["match_date"] == date
+                   and m["match_time"] == time and teams.intersection((m["team1"], m["team2"]))
+                   for m in self.__schedules)
+
     def schedule_match(self, tournament_id, team1, team2, match_date, match_time):
 
         if not tournament_id or not team1 or not team2:
@@ -39,6 +44,10 @@ class MatchScheduler:
 
         if team1 == team2:
             print("A team cannot play against itself!!!")
+            return
+
+        if self._busy({team1, team2}, match_date, match_time):
+            print("Team already booked")
             return
 
         # Prevent duplicate matches
@@ -152,6 +161,9 @@ class MatchScheduler:
                     print("Date and Time are required!!!")
                     return
 
+                if self._busy({match["team1"], match["team2"]}, new_date, new_time, match_id):
+                    print("Team already booked")
+                    return
                 match["match_date"] = new_date
                 match["match_time"] = new_time
 

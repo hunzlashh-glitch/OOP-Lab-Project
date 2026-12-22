@@ -32,7 +32,7 @@ class Tournament(ABC):
         return self.__max_teams - len(self.__teams)
 
     def get_teams(self):
-        return self.__teams
+        return self.__teams.copy()
 
     # Tournament Management
 
@@ -41,6 +41,10 @@ class Tournament(ABC):
         if any(t.get_team_id() == team.get_team_id() for t in self.__teams):
 
             print("Team is already registered!!!")
+            return False
+
+        elif any(p.get_user_id() == q.get_user_id() for t in self.__teams
+                 for p in t.get_players() for q in team.get_players()):
             return False
 
         elif len(self.__teams) >= self.__max_teams:

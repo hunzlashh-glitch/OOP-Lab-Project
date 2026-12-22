@@ -1,3 +1,5 @@
+from re import match
+
 from src.match import Match
 
 
@@ -61,6 +63,15 @@ class MatchManager:
             return
 
         match.add_team_score(team, placement_points, kill_points)
+
+    def start_match(self, match_id):
+
+        match = self.find_match(match_id)
+
+        if match is None:
+            return
+
+        match.start_match()
 
     def complete_match(self, match_id):
 

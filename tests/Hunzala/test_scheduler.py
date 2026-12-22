@@ -1,31 +1,34 @@
-import os
+"""Standalone demonstration. Run with python -m tests.Hunzala.test_scheduler."""
 
-from src.Hunzala.match_scheduler import MatchScheduler
+if __name__ == "__main__":
+    import os
 
-test_file = "data/test_schedules.json"
+    from src.Hunzala.match_scheduler import MatchScheduler
 
-scheduler = MatchScheduler(test_file)
+    test_file = "data/test_schedules.json"
 
-scheduler.schedule_match(
-    "T001",
-    "Team Alpha",
-    "Team Bravo",
-    "2026-12-20",
-    "18:00"
-)
+    scheduler = MatchScheduler(test_file)
 
-scheduler.view_schedules()
+    scheduler.schedule_match(
+        "T001",
+        "Team Alpha",
+        "Team Bravo",
+        "2026-12-20",
+        "18:00"
+    )
 
-print("\nTesting Tournament Schedules:")
-print(scheduler.get_tournament_schedules("T001"))
+    scheduler.view_schedules()
 
-print("\nTesting Schedule Update:")
-scheduler.update_schedule("M001", "2026-12-21", "19:00")
+    print("\nTesting Tournament Schedules:")
+    print(scheduler.get_tournament_schedules("T001"))
 
-print("\nTesting Schedule Deletion:")
-scheduler.delete_schedule("M001")
+    print("\nTesting Schedule Update:")
+    scheduler.update_schedule("M001", "2026-12-21", "19:00")
 
-if os.path.exists(test_file):
-    os.remove(test_file)
+    print("\nTesting Schedule Deletion:")
+    scheduler.delete_schedule("M001")
 
-print("\nAll Basic Tests Completed!")
+    if os.path.exists(test_file):
+        os.remove(test_file)
+
+    print("\nAll Basic Tests Completed!")

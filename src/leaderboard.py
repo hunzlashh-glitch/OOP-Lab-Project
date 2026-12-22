@@ -6,10 +6,15 @@ class Leaderboard:
         self.__team_points = {}
         self.__processed_matches = []
 
+    @staticmethod
+    def calculate_standings(event, individual=False):
+        from .competition import standings
+        return standings(event, individual)
+
     # Getters
 
     def get_team_points(self):
-        return self.__team_points
+        return self.__team_points.copy()
 
     # Leaderboard Management
 

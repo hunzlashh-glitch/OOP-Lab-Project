@@ -1,8 +1,14 @@
 
-from user import User
+if __package__:
+    from .user import User
+else:
+    from user import User
 
 
 class Admin(User):
+
+    def display_menu(self):
+        return "accounts review approve create schedule assign enroll team roster delete".split()
 
     def __init__(self, user_id, name, email, password, admin_level):
 

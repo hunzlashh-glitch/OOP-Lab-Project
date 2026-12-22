@@ -1,444 +1,234 @@
-from player import Player
-from team import Team
-from pubg_tournament import PUBGTournament
-from registration import Registration
-from file_manager import FileManager
+"""Console entry point. Run python -m src.main or python src/main.py."""
+import sys
+from pathlib import Path
+from getpass import getpass as hidden_password
+from datetime import datetime
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.system import DataManager, create_event
+from src.competition import FORMATS, Fixture, require
+from src.player import Player
+from src.leaderboard import Leaderboard
 
 
-def save_tournament_data(file_manager, tournament):
+def getpass(prompt):
+    # Windows getpass reads the console directly even when input is redirected.
+    return hidden_password(prompt) if sys.stdin.isatty() else input(prompt)
 
-    tournament_data = []
 
-    for registered_team in tournament.get_teams():
+def ask(label):
+    value = input(label + " > ").strip()
+    require(value, "A value is required")
+    return value
 
-        tournament_data.append({
-            "team_id": registered_team.get_team_id(),
-            "team_name": registered_team.get_team_name(),
-            "captain": registered_team.get_captain().get_user_id(),
-            "players": [
-                player.get_user_id()
-                for player in registered_team.get_players()
-            ]
-        })
 
-    file_manager.save_data("tournament.json", tournament_data)
+def signup(store, role):
+    uid = ask("Unique handle / in-game name").casefold()
+    name, email = ask("Full name"), ask("Email")
+    game_id = ask("Game ID") if role == "player" else ""
+    store.register(uid, role, name, email, game_id, getpass("Password (8+ characters) > "))
+
+
+def select(items, label):
+    require(items, "No " + label + " available")
+    for i, key in enumerate(items, 1):
+        print(i, key)
+    index = int(ask(label + " number"))
+    require(1 <= index <= len(items), "Invalid number")
+    return list(items)[index-1]
+
+
+def show(event):
+    print(event["name"], event["game"], event["mode"], event["status"],
+          "Start", event["date"], "Prize", event["prize"], "Squad size", event["size"])
+    for r, label, team in event["byes"]:
+        print("Bye", r, label, team)
+    for m in event["matches"]:
+        print(m["id"], m["slot"], m["bracket"], "Round", m["round"], " vs ".join(m["teams"]),
+              m["status"], m["scores"], "Referee", m["ref"])
+    for title, individual in [("Standings", False), ("Player statistics", True)]:
+        print(title)
+        for key, row in Leaderboard.calculate_standings(event, individual).items():
+            print(key, row)
+    if event["status"] == "Completed":
+        print("Champion", event["champion"], "Runner-up", event["runner_up"])
+
+
+def dashboard(store, user, action):
+    require(action in user.display_menu() + "profile password teams view history".split(), "Access denied")
+    data = store.data
+    users, teams, events = data["users"], data["teams"], data["events"]
+    uid = user.get_user_id()
+    if action == "profile":
+        user.display_info()
+        name, email = ask("New name"), ask("New email")
+        require("@" in email, "Invalid email")
+        users[uid].update(name=name, email=email)
+    elif action == "password":
+        user.set_password(getpass("New password > "))
+        users[uid]["password"] = user.credential()
+    elif action == "accounts":
+        for key, row in users.items():
+            print(key, row["role"], "active" if row["active"] else "disabled")
+        op = ask("add / reset / toggle")
+        if op == "add":
+            signup(store, ask("player / organizer / referee / admin"))
+        elif op in ("reset", "toggle"):
+            key = select(users, "account")
+            require(key != uid, "Use password for your own account")
+            if op == "reset":
+                target = store.user(key)
+                target.set_password(getpass("Temporary password > "))
+                users[key]["password"] = target.credential()
+            else:
+                if users[key]["active"]:
+                    require(not any(m["status"] == "Live" and m["ref"] == key
+                                    for e in events.values() for m in e["matches"]),
+                            "Referee has a live match")
+                users[key]["active"] = not users[key]["active"]
+        else:
+            raise ValueError("Unknown operation")
+    elif action == "teams":
+        for name, roster in teams.items():
+            print(name, "Captain", roster[0], "Roster", ", ".join(roster))
+    elif action == "join":
+        name = select(teams, "team")
+        require(uid not in teams[name], "Already a member")
+        require(not any(name in e["teams"] for e in events.values()), "Roster already enrolled")
+        requests = data.setdefault("requests", {}).setdefault(name, [])
+        require(uid not in requests, "Already requested")
+        requests.append(uid)
+    elif action in ("team", "roster"):
+        if action == "team":
+            name = ask("New team name")
+            require(name.casefold() not in {n.casefold() for n in teams}, "Name taken")
+        else:
+            name = select(teams, "team")
+            require(not isinstance(user, Player) or teams[name][0] == uid, "Captain only")
+            require(not any(name in e["teams"] for e in events.values()), "Roster already enrolled")
+        requests = data.setdefault("requests", {}).get(name, [])
+        print("Join requests", requests)
+        players = [k for k,v in users.items() if v["role"] == "player" and v["active"]]
+        print("Players", ", ".join(players))
+        roster = [x.strip().casefold() for x in ask("Player handles, comma separated, captain first").split(",")]
+        require(not isinstance(user, Player) or roster[0] == uid, "Put yourself first as captain")
+        require(len(roster) == len(set(roster)) and set(roster) <= set(players), "Invalid roster")
+        teams[name] = roster
+        data["requests"][name] = [p for p in requests if p not in roster]
+    elif action == "create":
+        name = ask("Tournament name")
+        require(name not in events and name not in data["history"], "Name taken")
+        events[name] = create_event(name, ask("Game"), int(ask("Squad size")),
+                                    ask("Start YYYY-MM-DD HH:00"), int(ask("Prize pool")),
+                                    int(ask("Team capacity")), ask("single / double / league"))
+    elif action == "history":
+        show(data["history"][select(data["history"], "archive")])
+    else:
+        name = select(events, "event")
+        e = events[name]
+        engine = FORMATS[e["mode"]](e, events.values())
+        if action == "view":
+            show(e)
+        elif action == "approve":
+            require(e["status"] == "Pending", "Already approved")
+            e["status"] = "Open"
+        elif action == "delete":
+            require(e["status"] in ("Pending","Open") or all(
+                m["status"] == "Scheduled" for m in e["matches"]), "Already started")
+            require(ask("Type event name to delete") == name, "Cancelled")
+            del events[name]
+        elif action == "enroll":
+            team = select(teams, "team")
+            require(not isinstance(user, Player) or teams[team][0] == uid, "Captain only")
+            roster = store.build_team(team, e["size"])
+            if users[uid]["role"] == "admin":
+                engine.enroll_team(roster)
+                e.setdefault("pending", {}).pop(team, None)
+            else:
+                require(e["status"] == "Open" and team not in e["teams"], "Not open or already enrolled")
+                e.setdefault("pending", {})[team] = teams[team].copy()
+                print("Awaiting admin review")
+        elif action == "review":
+            pending = e.get("pending", {})
+            team = select(pending, "application")
+            print(team, pending[team])
+            decision = ask("approve / reject")
+            require(decision in ("approve", "reject"), "Invalid decision")
+            if decision == "approve":
+                require(teams[team] == pending[team], "Roster changed. Reject and resubmit")
+                engine.enroll_team(store.build_team(team, e["size"]))
+            del pending[team]
+        elif action == "schedule":
+            require(not e.get("pending"), "Review pending applications first")
+            if not e["date"]:
+                e["date"] = datetime.strptime(ask("Start YYYY-MM-DD HH:00"), "%Y-%m-%d %H:00").isoformat(timespec="minutes")
+            engine.generate_schedule()
+            show(e)
+        else:
+            show(e)
+            number = int(ask("Match ID"))
+            require(1 <= number <= len(e["matches"]), "Invalid match")
+            fixture = Fixture(e["matches"][number-1])
+            if action == "assign":
+                refs = [k for k,v in users.items() if v["role"] == "referee" and v["active"]]
+                fixture.assign_referee(store.user(select(refs, "referee")))
+            elif action == "start":
+                fixture.start_match(user)
+            elif action == "score":
+                fixture.add_team_score(user, int(ask("First team total")), int(ask("Second team total")))
+            elif action == "finish":
+                engine.finish(number, user)
+                if e["status"] == "Completed":
+                    store.archive_tournament(e)
+                show(e)
 
 
 def main():
-
-    print("================================")
-    print(" PUBG ESPORTS TOURNAMENT SYSTEM ")
-    print("================================")
-
-    file_manager = FileManager()
-
-    tournament = PUBGTournament("T001", "PUBG Championship", 16)
-
-    saved_tournament = file_manager.load_data("tournament.json")
-    saved_players = file_manager.load_data("players.json")
-
-    # Load previously registered tournament teams
-
-    players_by_name = {}
-
-    for player_data in saved_players:
-
-        players_by_name[player_data["user_ingame_name"].lower()] = player_data
-
-    for team_data in saved_tournament:
-
-        captain_data = players_by_name.get(team_data["captain"].lower())
-
-        if captain_data is None:
-            print(f"Could not load {team_data['team_name']}: Captain not found!!!")
-            continue
-
-        captain = Player(
-            captain_data["user_ingame_name"],
-            captain_data["name"],
-            captain_data["email"],
-            "",
-            "PUBG Mobile",
-            captain_data["game_id"]
-        )
-
-        team = Team(
-            team_data["team_id"],
-            team_data["team_name"],
-            captain
-        )
-
-        valid_team = True
-
-        for member_name in team_data["players"]:
-
-            if member_name.lower() == team_data["captain"].lower():
-                continue
-
-            member_data = players_by_name.get(member_name.lower())
-
-            if member_data is None:
-                print(
-                    f"Could not load {team_data['team_name']}: "
-                    f"Player {member_name} not found!!!"
-                )
-                valid_team = False
-                break
-
-            member = Player(
-                member_data["user_ingame_name"],
-                member_data["name"],
-                member_data["email"],
-                "",
-                "PUBG Mobile",
-                member_data["game_id"]
-            )
-
-            team.add_player(member)
-
-        if valid_team:
-            tournament.add_team(team)
-
+    store = DataManager(Path(__file__).resolve().parents[1] / "data")
+    uid = None
+    print("Esport Tournament Management")
     while True:
-
-        print("\n1. Register Player")
-        print("2. View Registered Players")
-        print("3. Create Team")
-        print("4. Register Team in Tournament")
-        print("5. View Tournament")
-        print("6. Generate Schedule")
-        print("7. Exit")
-
-        choice = input("\nEnter your choice: ").strip()
-
-        if choice == "1":
-
-            print("\n--- Player Registration ---")
-
-            user_ingame_name = input("Enter Player Ingame Name: ").strip()
-            name = input("Enter Name: ").strip()
-            email = input("Enter Email: ").strip()
-            password = input("Enter Password: ").strip()
-            game_id = input("Enter PUBG Game ID: ").strip()
-
-            if not all([user_ingame_name, name, email, password, game_id]):
-                print("All fields are required!!!")
-                continue
-
-            players = file_manager.load_data("players.json")
-
-            duplicate = False
-
-            for existing_player in players:
-
-                if (
-                    existing_player["user_ingame_name"].lower() == user_ingame_name.lower()
-                    or str(existing_player["game_id"]) == game_id
-                ):
-                    print("Player Ingame Name or PUBG ID already exists!!!")
-                    duplicate = True
-                    break
-
-            if not duplicate:
-
-                player = Player(
-                    user_ingame_name,
-                    name,
-                    email,
-                    password,
-                    "PUBG Mobile",
-                    game_id
-                )
-
-                player_data = {
-                    "user_ingame_name": user_ingame_name,
-                    "name": name,
-                    "email": email,
-                    "game_name": "PUBG Mobile",
-                    "game_id": game_id
-                }
-
-                players.append(player_data)
-
-                file_manager.save_data("players.json", players)
-
-                print("Player registered successfully!")
-                player.display_info()
-
-        elif choice == "2":
-
-            print("\n--- Registered Players ---")
-
-            players = file_manager.load_data("players.json")
-
-            if not players:
-                print("No players registered yet!!!")
-
-            else:
-
-                for player in players:
-
-                    print("------------------------")
-                    print(f"Ingame Name: {player['user_ingame_name']}")
-                    print(f"Game: {player['game_name']}")
-
-        elif choice == "3":
-
-            print("\n--- Create PUBG Team ---")
-
-            team_name = input("Enter Team Name: ").strip()
-
-            if not team_name:
-                print("Team name cannot be empty!!!")
-                continue
-
-            teams = file_manager.load_data("teams.json")
-
-            duplicate = False
-
-            for existing_team in teams:
-
-                if existing_team["team_name"].lower() == team_name.lower():
-                    print("Team name already exists!!!")
-                    duplicate = True
-                    break
-
-            if duplicate:
-                continue
-
-            players = file_manager.load_data("players.json")
-
-            players_in_teams = []
-
-            for existing_team in teams:
-
-                for existing_player in existing_team["players"]:
-
-                    if isinstance(existing_player, list):
-
-                        for player_name in existing_player:
-                            players_in_teams.append(player_name.lower())
-                    else:
-                        players_in_teams.append(existing_player.lower())
-            captain_name = input("Enter Captain Ingame Name: ").strip()
-
-            if not captain_name:
-                print("Captain name cannot be empty!!!")
-                continue
-
-            if captain_name.lower() in players_in_teams:
-                print("Captain is already in a team!!!")
-                continue
-
-            captain_data = None
-
-            for player_data in players:
-
-                if player_data["user_ingame_name"].lower() == captain_name.lower():
-                    captain_data = player_data
-                    break
-
-            if captain_data is None:
-                print("Captain not found!!!")
-                continue
-
-            team_id = f"T{len(teams) + 1:03d}"
-
-            captain = Player(
-                captain_data["user_ingame_name"],
-                captain_data["name"],
-                captain_data["email"],
-                "",
-                "PUBG Mobile",
-                captain_data["game_id"]
-            )
-
-            team = Team(team_id, team_name, captain)
-            team_players = [captain_data["user_ingame_name"]]
-
-            while len(team_players) < 4:
-
-                member_name = input("Enter Player Ingame Name: ").strip()
-                member_game_id = input("Enter PUBG Game ID: ").strip()
-
-                if not member_name or not member_game_id:
-                    print("Ingame Name and PUBG ID are required!!!")
+        try:
+            users = store.data["users"]
+            if not any(row["role"] == "admin" for row in users.values()):
+                print("First use - create the administrator account")
+                signup(store, "admin")
+            elif uid is None:
+                action = ask("login / register / exit").lower()
+                if action in ("exit","7"):
+                    return
+                if action == "register":
+                    signup(store, "player")
+                elif action == "login":
+                    key = ask("Handle").casefold()
+                    password = getpass("Password > ")
+                    require(key in users and users[key]["active"] and store.user(key).login(password),
+                            "Invalid login or inactive account")
+                    uid = key
                     continue
-
-                member_data = None
-
-                for player_data in players:
-
-                    if (
-                        player_data["user_ingame_name"].lower() == member_name.lower()
-                        and str(player_data["game_id"]) == member_game_id
-                    ):
-                        member_data = player_data
-                        break
-
-                if member_data is None:
-                    print("Invalid Ingame Name or PUBG ID!!!")
-
-                elif member_name.lower() in [player.lower() for player in team_players]:
-                    print("Player already added!!!")
-
-                elif member_name.lower() in players_in_teams:
-                    print("Player already belongs to another team!!!")
-
                 else:
-
-                    new_player = Player(
-                        member_data["user_ingame_name"],
-                        member_data["name"],
-                        member_data["email"],
-                        "",
-                        "PUBG Mobile",
-                        member_data["game_id"]
-                    )
-
-                    team.add_player(new_player)
-                    team_players.append(member_data["user_ingame_name"])
-
-            print("Complete PUBG Squad Created!")
-            team.display_team()
-
-            team_data = {
-                "team_id": team_id,
-                "team_name": team_name,
-                "captain": captain_data["user_ingame_name"],
-                "players": team_players
-            }
-
-            teams.append(team_data)
-
-            file_manager.save_data("teams.json", teams)
-
-            print("Team saved successfully!")
-
-        elif choice == "4":
-
-            print("\n--- Tournament Registration ---")
-
-            teams = file_manager.load_data("teams.json")
-            players = file_manager.load_data("players.json")
-
-            if not teams:
-                print("No teams available!!!")
-                continue
-
-            for team_data in teams:
-                print(f"{team_data['team_id']} | {team_data['team_name']}")
-
-            selected_id = input("\nEnter Team ID: ").strip()
-
-            selected_team = None
-
-            for team_data in teams:
-
-                if team_data["team_id"].lower() == selected_id.lower():
-                    selected_team = team_data
-                    break
-
-            if selected_team is None:
-                print("Team not found!!!")
-                continue
-
-            captain_data = None
-
-            for player_data in players:
-
-                if (
-                    player_data["user_ingame_name"].lower()
-                    == selected_team["captain"].lower()
-                ):
-                    captain_data = player_data
-                    break
-
-            if captain_data is None:
-                print("Captain not found!!!")
-                continue
-
-            captain = Player(
-                captain_data["user_ingame_name"],
-                captain_data["name"],
-                captain_data["email"],
-                "",
-                "PUBG Mobile",
-                captain_data["game_id"]
-            )
-
-            team = Team(
-                selected_team["team_id"],
-                selected_team["team_name"],
-                captain
-            )
-
-            team_is_valid = True
-
-            for member_name in selected_team["players"]:
-
-                if member_name.lower() == selected_team["captain"].lower():
                     continue
-
-                member_data = None
-
-                for player_data in players:
-
-                    if player_data["user_ingame_name"].lower() == member_name.lower():
-                        member_data = player_data
-                        break
-
-                if member_data is None:
-                    print(f"Player {member_name} not found!!!")
-                    team_is_valid = False
-                    break
-
-                member = Player(
-                    member_data["user_ingame_name"],
-                    member_data["name"],
-                    member_data["email"],
-                    "",
-                    "PUBG Mobile",
-                    member_data["game_id"]
-                )
-
-                team.add_player(member)
-
-            if not team_is_valid:
-                continue
-
-            registration_id = f"R{len(tournament.get_teams()) + 1:03d}"
-
-            registration = Registration(
-                registration_id,
-                team,
-                tournament
-            )
-
-            registration.register_team()
-
-            if registration.get_status() == "Approved":
-                save_tournament_data(file_manager, tournament)
-
-            registration.display_registration()
-
-        elif choice == "5":
-
-            print("\n--- Tournament Details ---")
-            tournament.display_tournament()
-
-        elif choice == "6":
-
-            tournament.generate_schedule()
-
-        elif choice == "7":
-
-            print("\nExiting System...")
-            break
-
-        else:
-
-            print("Invalid choice!!!")
+            else:
+                user = store.user(uid)
+                actions = user.display_menu() + "profile password teams view history logout exit".split()
+                print(uid, "|", " / ".join(actions))
+                action = ask("Action").lower()
+                require(action in actions, "Action unavailable")
+                if action == "exit":
+                    return
+                if action == "logout":
+                    uid = None
+                    continue
+                dashboard(store, user, action)
+            store.save()
+            print("Done")
+        except ValueError as error:
+            store = DataManager(store.path.parent)
+            print(error)
+        except (KeyboardInterrupt, EOFError):
+            return
 
 
 if __name__ == "__main__":

@@ -1,8 +1,14 @@
 
-from user import User
+if __package__:
+    from .user import User
+else:
+    from user import User
 
 
 class Player(User):
+
+    def display_menu(self):
+        return "team roster join enroll".split()
 
     def __init__(self, user_id, name, email, password, game_name, game_id):
 

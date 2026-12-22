@@ -1,10 +1,11 @@
 
-import player
+
 
 
 class Team:
 
-    def __init__(self, team_id, team_name, captain):
+    def __init__(self, team_id, team_name, captain, limit=4):
+        self.limit = limit
 
         self.__team_id = team_id
         self.__team_name = team_name
@@ -23,16 +24,16 @@ class Team:
         return self.__captain
 
     def get_players(self):
-        return self.__players
+        return self.__players.copy()
 
     # Team Management
 
     def add_player(self, player):
 
-        if len(self.__players) >= 4:
+        if len(self.__players) >= self.limit:
             print("Team is already full!!!")
 
-        elif player in self.__players:
+        elif any(p.get_user_id() == player.get_user_id() for p in self.__players):
             print("Player already exists in team!!!")
 
         else:
@@ -41,6 +42,8 @@ class Team:
 
     def remove_player(self, player):
 
+        if player is self.__captain:
+            raise ValueError("Cannot remove captain")
         if player in self.__players:
             self.__players.remove(player)
             print(f"{player.get_name()} removed from {self.__team_name}")
