@@ -33,23 +33,19 @@ DATA.mkdir(parents=True, exist_ok=True)
 for folder in (ROOT, SRC):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
-
+        
 try:
     from src.player import Player
     from src.team import Team
     from src.pubg_tournament import PUBGTournament
+
     try:
         from src.registration import Registration
     except ImportError:
         Registration = None
-except Exception:
-    try:
-        from player import Player
-        from team import Team
-        from pubg_tournament import PUBGTournament
-        from registration import Registration
-    except Exception:
-        Player = Team = PUBGTournament = Registration = None
+
+except ImportError:
+    Player = Team = PUBGTournament = Registration = None
 
 def set_native_theme():
     for key, value in {"base": "light", "primaryColor": "#53787D", "backgroundColor": "#EEE7DA",
