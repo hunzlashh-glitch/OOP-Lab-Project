@@ -1,0 +1,13 @@
+test_console_workflow (tests.test_system.SystemTests.test_console_workflow) ... ok
+test_formats (tests.test_system.SystemTests.test_formats) ... ok
+test_import (tests.test_system.SystemTests.test_import) ... ok
+test_lock_and_permissions (tests.test_system.SystemTests.test_lock_and_permissions) ... ok
+test_reset_final (tests.test_system.SystemTests.test_reset_final) ... ok
+test_roster_and_capacity (tests.test_system.SystemTests.test_roster_and_capacity) ... ok
+test_scheduler_update_conflict (tests.test_system.SystemTests.test_scheduler_update_conflict) ... ok
+test_shared_slots (tests.test_system.SystemTests.test_shared_slots) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.008s
+
+OK
