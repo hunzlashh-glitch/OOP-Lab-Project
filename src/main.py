@@ -1,10 +1,26 @@
-import file_manager
+import os
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SRC_FOLDER = Path(__file__).resolve().parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+if str(SRC_FOLDER) not in sys.path:
+    sys.path.insert(0, str(SRC_FOLDER))
+
 from player import Player
 from team import Team
 from pubg_tournament import PUBGTournament
 from registration import Registration
 from file_manager import FileManager
 
+from src.Hunzala.bracket_manager import BracketManager
+from src.Hunzala.match_manager import MatchManager
+from src.Hunzala.match_scheduler import MatchScheduler
+from src.Hunzala.winner_declaration import WinnerDeclaration
+from src.player_statistics import PlayerStatistics
+from src.tournament_history import TournamentHistory
 
 def save_tournament_data(file_manager, tournament):
 
@@ -145,6 +161,209 @@ def player_signup(file_manager):
     return ("player", email)
 
 
+def get_player_object(player_data):
+
+    return Player(
+        player_data["user_ingame_name"],
+        player_data["name"],
+        player_data["email"],
+        "",
+        player_data.get("game_name", "PUBG Mobile"),
+        player_data["game_id"]
+    )
+
+
+def manage_bracket(tournament, bracket_manager, winner_declaration, tournament_history):
+
+    tournament_id = tournament.get_tournament_id()
+    team_names = [team.get_team_name() for team in tournament.get_teams()]
+
+    while True:
+        print("\n========== BRACKET MANAGEMENT ==========")
+        print("1. Create Bracket")
+        print("2. Generate First Round")
+        print("3. View Bracket")
+        print("4. Record Match Winner")
+        print("5. Generate Next Round")
+        print("6. Declare Tournament Winner")
+        print("7. View Declared Winners")
+        print("8. Back")
+
+        choice = input("Enter your choice: ").strip()
+
+        if choice == "1":
+            bracket_manager.create_bracket(tournament_id, team_names)
+        elif choice == "2":
+            bracket_manager.generate_first_round(tournament_id)
+        elif choice == "3":
+            bracket_manager.view_bracket(tournament_id)
+        elif choice == "4":
+            try:
+                match_number = int(input("Enter Match Number: ").strip())
+                winner = input("Enter Winning Team Name: ").strip()
+                bracket_manager.record_winner(tournament_id, match_number, winner)
+            except ValueError:
+                print("Invalid Match Number!!!")
+        elif choice == "5":
+            bracket_manager.generate_next_round(tournament_id)
+        elif choice == "6":
+            winner_declaration.declare_winner(tournament_id)
+            winner = bracket_manager.get_tournament_winner(tournament_id)
+            if winner:
+                tournament_history.add_tournament(tournament)
+                tournament_history.declare_winner(tournament_id, winner)
+                tournament_history.save_history()
+        elif choice == "7":
+            winner_declaration.view_winners()
+        elif choice == "8":
+            return
+        else:
+            print("Invalid choice!!!")
+
+
+def manage_match_schedule(tournament, match_scheduler):
+
+    teams = [team.get_team_name() for team in tournament.get_teams()]
+
+    while True:
+        print("\n========== MATCH SCHEDULING ==========")
+        print("1. Schedule Match")
+        print("2. View All Schedules")
+        print("3. Update Schedule")
+        print("4. Delete Schedule")
+        print("5. Back")
+
+        choice = input("Enter your choice: ").strip()
+
+        if choice == "1":
+            if len(teams) < 2:
+                print("At least two registered teams are required!!!")
+                continue
+            print("Registered Teams:", ", ".join(teams))
+            team1 = input("Enter First Team: ").strip()
+            team2 = input("Enter Second Team: ").strip()
+            if team1 not in teams or team2 not in teams:
+                print("Select teams from the registered teams list!!!")
+                continue
+            match_date = input("Enter Match Date (DD-MM-YYYY): ").strip()
+            match_time = input("Enter Match Time (e.g. 06:00 PM): ").strip()
+            match_scheduler.schedule_match(
+                tournament.get_tournament_id(), team1, team2, match_date, match_time
+            )
+        elif choice == "2":
+            match_scheduler.view_schedules()
+        elif choice == "3":
+            match_id = input("Enter Match ID: ").strip()
+            new_date = input("Enter New Date: ").strip()
+            new_time = input("Enter New Time: ").strip()
+            match_scheduler.update_schedule(match_id, new_date, new_time)
+        elif choice == "4":
+            match_id = input("Enter Match ID: ").strip()
+            match_scheduler.delete_schedule(match_id)
+        elif choice == "5":
+            return
+        else:
+            print("Invalid choice!!!")
+
+
+def manage_matches(tournament, match_manager):
+
+    teams = {team.get_team_name(): team for team in tournament.get_teams()}
+
+    while True:
+        print("\n========== MATCH MANAGEMENT ==========")
+        print("1. Create Match")
+        print("2. Start Match")
+        print("3. Add Team Score")
+        print("4. Complete Match")
+        print("5. View Match")
+        print("6. View All Matches")
+        print("7. Back")
+
+        choice = input("Enter your choice: ").strip()
+
+        if choice == "1":
+            match_id = input("Enter Match ID: ").strip()
+            try:
+                match_number = int(input("Enter Match Number: ").strip())
+                match_manager.create_match(match_id, match_number)
+            except ValueError:
+                print("Invalid Match Number!!!")
+        elif choice == "2":
+            match_manager.start_match(input("Enter Match ID: ").strip())
+        elif choice == "3":
+            match_id = input("Enter Match ID: ").strip()
+            team_name = input("Enter Team Name: ").strip()
+            team = teams.get(team_name)
+            if team is None:
+                print("Team not found in this tournament!!!")
+                continue
+            try:
+                placement_points = int(input("Enter Placement Points: ").strip())
+                kill_points = int(input("Enter Kill Points: ").strip())
+                match_manager.add_team_score(match_id, team, placement_points, kill_points)
+            except ValueError:
+                print("Points must be whole numbers!!!")
+        elif choice == "4":
+            match_manager.complete_match(input("Enter Match ID: ").strip())
+        elif choice == "5":
+            match_manager.display_match(input("Enter Match ID: ").strip())
+        elif choice == "6":
+            match_manager.view_all_matches()
+        elif choice == "7":
+            return
+        else:
+            print("Invalid choice!!!")
+
+
+def record_player_statistics(file_manager, player_statistics):
+
+    players = file_manager.load_data("players.json")
+    if not players:
+        print("No registered players found!!!")
+        return
+
+    print("\n========== REGISTERED PLAYERS ==========")
+    for player_data in players:
+        print(player_data["user_ingame_name"], "| Game ID:", player_data["game_id"])
+
+    player_name = input("Enter Player Ingame Name: ").strip()
+    selected_player = None
+
+    for player_data in players:
+        if player_data["user_ingame_name"].lower() == player_name.lower():
+            selected_player = get_player_object(player_data)
+            break
+
+    if selected_player is None:
+        print("Player not found!!!")
+        return
+
+    match_id = input("Enter Match ID: ").strip()
+    try:
+        kills = int(input("Enter Total Kills: ").strip())
+        damage = float(input("Enter Total Damage: ").strip())
+    except ValueError:
+        print("Kills and damage must be numeric values!!!")
+        return
+
+    player_statistics.add_player_performance(selected_player, match_id, kills, damage)
+    player_statistics.save_statistics()
+
+
+def view_player_statistics(file_manager, player_statistics, player_email=None):
+
+    if player_email:
+        players = file_manager.load_data("players.json")
+        for player_data in players:
+            if player_data["email"].lower() == player_email.lower():
+                player_statistics.display_player_statistics(player_data["user_ingame_name"])
+                return
+        print("Player Profile Not Found!!!")
+    else:
+        player_statistics.display_all_statistics()
+
+
 def main():
 
     print("================================")
@@ -152,6 +371,28 @@ def main():
     print("================================")
 
     file_manager = FileManager()
+
+    data_folder = PROJECT_ROOT / "data"
+    data_folder.mkdir(exist_ok=True)
+
+    for file_name in ["brackets.json", "schedules.json", "winners.json",
+                      "player_statistics.json", "tournament_history.json"]:
+        file_path = data_folder / file_name
+        if not file_path.exists():
+            file_path.write_text("[]", encoding="utf-8")
+
+    bracket_manager = BracketManager(str(data_folder / "brackets.json"))
+    match_manager = MatchManager()
+    match_scheduler = MatchScheduler(str(data_folder / "schedules.json"))
+    winner_declaration = WinnerDeclaration(
+        str(data_folder / "winners.json"),
+        str(data_folder / "brackets.json")
+    )
+
+    player_statistics = PlayerStatistics()
+    player_statistics.load_statistics()
+    tournament_history = TournamentHistory()
+    tournament_history.load_history()
 
     role = login()
 
@@ -174,6 +415,8 @@ def main():
             print("2. View My Team")
             print("3. View Tournament")
             print("4. Exit")
+            print("5. View My Statistics")
+            print("6. View Tournament History")
 
             choice = input("\nEnter your choice: ").strip()
 
@@ -255,6 +498,12 @@ def main():
 
             elif choice == "4":
                 return
+
+            elif choice == "5":
+                view_player_statistics(file_manager, player_statistics, player_email)
+
+            elif choice == "6":
+                tournament_history.display_all_history()
 
             else:
                 print("Invalid choice!!!")
@@ -356,6 +605,12 @@ def main():
             print("6. Generate Schedule")
             print("7. Exit")
             print("8. Create / Update Tournament")
+            print("9. Manage Tournament Bracket")
+            print("10. Manage Match Schedule")
+            print("11. Manage Match Results")
+            print("12. Record Player Statistics")
+            print("13. View Player Statistics")
+            print("14. View Tournament History")
 
         elif role == "organizer":
 
@@ -363,10 +618,14 @@ def main():
             print("5. View Tournament")
             print("6. Generate Schedule")
             print("7. Exit")
+            print("9. Manage Tournament Bracket")
+            print("10. Manage Match Schedule")
+            print("11. Manage Match Results")
+            print("14. View Tournament History")
 
         choice = input("\nEnter your choice: ").strip()
 
-        if role == "organizer" and choice not in ["5", "6", "7"]:
+        if role == "organizer" and choice not in ["5", "6", "7", "9", "10", "11", "14"]:
 
             print("Access Denied! Admin Permission Required!!!")
             continue
@@ -768,6 +1027,30 @@ def main():
             except ValueError:
                 print("Invalid Numeric Value!!!")
 
+
+        elif choice == "9":
+
+            manage_bracket(tournament, bracket_manager, winner_declaration, tournament_history)
+
+        elif choice == "10":
+
+            manage_match_schedule(tournament, match_scheduler)
+
+        elif choice == "11":
+
+            manage_matches(tournament, match_manager)
+
+        elif choice == "12" and role == "admin":
+
+            record_player_statistics(file_manager, player_statistics)
+
+        elif choice == "13" and role == "admin":
+
+            view_player_statistics(file_manager, player_statistics)
+
+        elif choice == "14":
+
+            tournament_history.display_all_history()
 
         else:
 

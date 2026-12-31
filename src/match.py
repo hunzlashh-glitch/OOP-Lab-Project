@@ -1,4 +1,7 @@
 
+from copy import deepcopy
+
+
 class Match:
 
     def __init__(self, match_id, match_number):
@@ -6,7 +9,7 @@ class Match:
         self.__match_id = match_id
         self.__match_number = match_number
         self.__team_scores = {}
-        self.__status = "Upcoming"
+        self.__status = "Scheduled"
 
     # Getters
 
@@ -17,17 +20,43 @@ class Match:
         return self.__match_number
 
     def get_team_scores(self):
-        return self.__team_scores
+        return deepcopy(self.__team_scores)
 
     def get_status(self):
         return self.__status
 
-    # Match Management
+    # Match Lifecycle
+
+    def start_match(self):
+
+        if self.__status != "Scheduled":
+            print("Only scheduled matches can be started!!!")
+            return
+
+        self.__status = "Live"
+
+        print(f"Match {self.__match_number} is now Live!")
+
+    def complete_match(self):
+
+        if self.__status != "Live":
+            print("Only live matches can be completed!!!")
+            return
+
+        self.__status = "Completed"
+
+        print(f"Match {self.__match_number} completed!")
+
+    # Score Management
 
     def add_team_score(self, team, placement_points, kill_points):
 
         if self.__status == "Completed":
             print("Match is already completed!!!")
+            return
+
+        if self.__status != "Live":
+            print("Scores can only be added to live matches!!!")
             return
 
         if placement_points < 0 or kill_points < 0:
@@ -50,15 +79,7 @@ class Match:
 
         print(f"{team_name} score added successfully!")
 
-    def complete_match(self):
-
-        if self.__status == "Completed":
-            print("Match is already completed!!!")
-            return
-
-        self.__status = "Completed"
-
-        print(f"Match {self.__match_number} completed!")
+    # Display Match
 
     def display_match(self):
 

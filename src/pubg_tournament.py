@@ -1,5 +1,8 @@
 
-from tournament import Tournament
+if __package__:
+    from .tournament import Tournament
+else:
+    from tournament import Tournament
 
 
 class PUBGTournament(Tournament):

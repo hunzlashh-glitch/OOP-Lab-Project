@@ -1,53 +1,68 @@
+"""Standalone demonstration. Run with python -m tests.Hunzala.test_match_manager."""
 
-from src.Hunzala.match_manager import MatchManager
-
-
-class TestTeam:
-
-    def __init__(self, name):
-        self.__name = name
-
-    def get_team_name(self):
-        return self.__name
+if __name__ == "__main__":
+    from src.Hunzala.match_manager import MatchManager
 
 
-manager = MatchManager()
+    class TestTeam:
 
-team1 = TestTeam("Team Alpha")
-team2 = TestTeam("Team Bravo")
+        def __init__(self, name):
+            self.__name = name
 
-print("\n===== TESTING MATCH CREATION =====")
+        def get_team_name(self):
+            return self.__name
 
-manager.create_match("M001", 1)
 
-print("\n===== TESTING DUPLICATE MATCH ID =====")
+    manager = MatchManager()
 
-manager.create_match("M001", 2)
+    team1 = TestTeam("Team Alpha")
+    team2 = TestTeam("Team Bravo")
 
-print("\n===== TESTING DUPLICATE MATCH NUMBER =====")
 
-manager.create_match("M002", 1)
+    print("\n===== TESTING MATCH CREATION =====")
 
-print("\n===== TESTING SCORE MANAGEMENT =====")
+    manager.create_match("M001", 1)
 
-manager.add_team_score("M001", team1, 10, 15)
-manager.add_team_score("M001", team2, 5, 10)
 
-print("\n===== TESTING INVALID SCORE =====")
+    print("\n===== TESTING DUPLICATE MATCH ID =====")
 
-manager.add_team_score("M001", team1, -5, 10)
+    manager.create_match("M001", 2)
 
-print("\n===== TESTING MATCH DISPLAY =====")
 
-manager.display_match("M001")
+    print("\n===== TESTING DUPLICATE MATCH NUMBER =====")
 
-print("\n===== TESTING MATCH COMPLETION =====")
+    manager.create_match("M002", 1)
 
-manager.complete_match("M001")
 
-print("\n===== TESTING ALL MATCHES =====")
+    print("\n===== TESTING MATCH START =====")
 
-manager.view_all_matches()
+    manager.start_match("M001")
 
-print("\nAll Match Manager Tests Completed!")
 
+    print("\n===== TESTING SCORE MANAGEMENT =====")
+
+    manager.add_team_score("M001", team1, 10, 15)
+    manager.add_team_score("M001", team2, 5, 10)
+
+
+    print("\n===== TESTING INVALID SCORE =====")
+
+    manager.add_team_score("M001", team1, -5, 10)
+
+
+    print("\n===== TESTING MATCH DISPLAY =====")
+
+    manager.display_match("M001")
+
+
+    print("\n===== TESTING MATCH COMPLETION =====")
+
+    manager.complete_match("M001")
+
+
+    print("\n===== TESTING ALL MATCHES =====")
+
+    manager.view_all_matches()
+
+
+    print("\nAll Match Manager Tests Completed!")

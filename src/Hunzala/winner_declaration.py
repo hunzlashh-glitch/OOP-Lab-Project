@@ -18,7 +18,7 @@ class WinnerDeclaration:
         if os.path.exists(self.__data_file):
 
             with open(self.__data_file, "r") as file:
-                self.__winners = json.load(file)
+                self.__winners = json.loads(file.read().strip() or "[]")
 
         else:
             self.__winners = []
